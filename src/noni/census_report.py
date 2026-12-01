@@ -105,7 +105,9 @@ CHECKS: dict[str, tuple[int, str, str]] = {
         15, "fail",
         "repair noni/direction/order.json to the noni.order/1 shape (schema, a unique positive "
         "issue, a live record id in `decision` and a UTC confirmed stamp per entry), or write "
-        "it with skills/direction/scripts/order.py, which refuses the shapes this class reports",
+        "it with skills/direction/scripts/order.py, which refuses the shapes this class reports; "
+        "when the cited record was superseded, re-point the entry with "
+        "order.py move ISSUE --decision LIVE_ID, which keeps its rank",
     ),
     "ordering-stale": (
         45, "warn",

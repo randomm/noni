@@ -288,6 +288,26 @@ def target_probes(label: str, repo: Path, path: Path) -> dict:
     }
 
 
+def untracked_draft(repo: Path, rel: str) -> bool:
+    """Whether ``rel`` is a regular file git does not track; anything else, False.
+
+    Two read-only questions: ``lstat`` for the kind, one ``ls-files`` for the tracked
+    answer. Both must answer, or the answer is False: a directory, a link, an honest
+    tracked path and a probe that died or hung all keep the caller's other advice, so
+    the draft sentence is printed only on answers git and the filesystem both gave.
+    A refused ``lstat`` is NO kind and not "regular": ``path_kind`` reads a declined
+    stat as the absence a creating caller wants, which would print commit-or-delete
+    for a file this run could not look at. Nothing is written or staged.
+    """
+    kind, declined = _path_kind.kind_of(repo / rel)
+    if kind is not None or declined is not None:
+        return False
+    probe = run_git(repo, "ls-files", "--error-unmatch", "--", rel)
+    if probe_unanswered("ls-files", probe.returncode, probe.stderr):
+        return False
+    return probe.returncode == 1
+
+
 def probe_timeout_refusal(repo: Path, command: str, returncode: int) -> int | None:
     """The refusal for a probe that answered nothing, whether it hung or died. The
     default answers None, and the caller reads that as 'trust no probe answer' and

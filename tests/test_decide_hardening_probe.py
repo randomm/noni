@@ -33,6 +33,19 @@ from decide_hardening_fixtures import (
 )
 from decide_inprocess_fixtures import _gitwrite_module
 
+from noni import _decide_flags, labels
+
+# The collision refusal's fix line, whole, read from the product: a non-regular path
+# is no more tracked by git than a draft is, and only a regular file earns the draft
+# sentence, so these two cases are pinned to the slug hint by exact value.
+DECIDE_FIX_PREFIX = f"{labels.DECIDE}: fix: "
+
+
+def _decide_fix_lines(stderr: str) -> list[str]:
+    """Every ``decide.py: fix: ...`` line of a refusal, prefix stripped."""
+    return [line[len(DECIDE_FIX_PREFIX):] for line in stderr.splitlines()
+            if line.startswith(DECIDE_FIX_PREFIX)]
+
 
 def test_hardening_a_target_read_that_fails_refuses_with_four(tmp_path, monkeypatch):
     """A target whose bytes cannot be read is refused (exit 4), not traced back.
@@ -172,13 +185,18 @@ def test_hardening_a_tracked_directory_at_the_target_refuses_with_four(tmp_path)
 
 
 def test_hardening_a_symlink_at_the_new_record_path_refuses_with_four(tmp_path):
-    """A symlink already sitting at the new record's path is a collision (exit 4).
+    """A symlink already sitting at the new record's path is a collision (exit 4),
+    and keeps the slug advice.
 
     The collision guard asked ``record_path.is_file()``, which follows the link,
     so a link that led nowhere (or to a file) answered "free", and the atomic
     replace wrote a real file over the link: the ledger then holds a record where
     an operator's hand-made link was. A link is not a name this writer may take
     over, and its bytes are not a record the census can read.
+
+    git tracks a link no more than it tracks a draft, so this is also the case the
+    draft hint must not swallow: only a regular file earns that sentence, and the
+    assertion here is the whole fix line against the product's own constant.
 
     The planted link has no target at all, which is the shape that also covers the
     link to a record: ``lstat`` sees the link either way, where ``is_file()``
@@ -193,6 +211,7 @@ def test_hardening_a_symlink_at_the_new_record_path_refuses_with_four(tmp_path):
     proc = _decide(repo, *ANSWERED)
     assert proc.returncode == 4, f"expected exit 4, got {proc.returncode}: {proc.stderr}"
     assert "already exists" in proc.stderr, proc.stderr
+    assert _decide_fix_lines(proc.stderr) == [_decide_flags._TAKEN_HINT], proc.stderr
     assert new_path.is_symlink(), "the refused link must still be a link"
     assert os.readlink(new_path) == "no-such-record-anywhere.json"
     # The ledger still holds only the baseline: nothing was written into or beside
@@ -202,12 +221,17 @@ def test_hardening_a_symlink_at_the_new_record_path_refuses_with_four(tmp_path):
 
 
 def test_hardening_a_directory_at_the_new_record_path_refuses_with_four(tmp_path):
-    """A directory at the new record's path is a collision (exit 4), not a write.
+    """A directory at the new record's path is a collision (exit 4), not a write, and
+    keeps the slug advice.
 
     ``is_file()`` answered "free" for a directory too, and ``os.replace`` of a
     temp file onto an existing directory fails with ``IsADirectoryError``: the run
     reached the write stage and came back as the exit-5 write failure rather than
     the collision it is.
+
+    A directory is no more tracked by git than a draft is, so the draft sentence must
+    not reach it either: an operator told to commit a directory would be sent to
+    commit something the ledger cannot hold.
     """
     repo = _baseline_repo(tmp_path)
     new_path = _record_path(repo, NEW_ID)
@@ -216,6 +240,7 @@ def test_hardening_a_directory_at_the_new_record_path_refuses_with_four(tmp_path
     proc = _decide(repo, *ANSWERED)
     assert proc.returncode == 4, f"expected exit 4, got {proc.returncode}: {proc.stderr}"
     assert "already exists" in proc.stderr, proc.stderr
+    assert _decide_fix_lines(proc.stderr) == [_decide_flags._TAKEN_HINT], proc.stderr
     assert new_path.is_dir(), "the refused directory must still be a directory"
     assert (new_path / "inner").is_dir()
     _assert_wrote_nothing(repo)

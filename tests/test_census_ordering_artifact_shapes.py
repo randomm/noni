@@ -169,6 +169,17 @@ def test_a_superseded_decision_is_a_finding_naming_its_successor(tmp_path):
     malformed = rows_without_unasked_closed(rows)
     assert "superseded" in malformed[0]["message"], rows
     assert successor in malformed[0]["message"], rows
+    # The row's remedy names the one command that repairs this state, read from the
+    # product's class table rather than retyped here: an entry citing a record the
+    # chain moved past is re-pointed, not removed and re-added at the back.
+    # tests/test_census_ordering_superseded_citation_hint.py is the module that owns
+    # the hint itself; this is the class's own row, seen beside its own fix.
+    from noni import census_report
+
+    fix = malformed[0]["fix"]
+    assert fix == census_report.CLASS_FIX["ordering-malformed"], malformed[0]
+    assert "order.py move" in fix, malformed[0]
+    assert "--decision" in fix, malformed[0]
 
 
 def test_a_decision_of_null_is_an_ordering_malformed_row(tmp_path):

@@ -4,11 +4,19 @@ Extracted from the decide writer suite: the writer driven from a decoy cwd and a
 decoy ledger, so a path leak is a refusal rather than a stray record."""
 
 import json
+import os
+import stat
 
 from _harness import (
     _git_e2,
     run_module,
     run_order,
+)
+from decide_collision_fixtures import (
+    collision_probe_run,
+    fix_lines,
+    plant_committed,
+    plant_fifo_at_the_record_path,
 )
 from decide_fixtures import (
     ANSWERED,
@@ -32,6 +40,8 @@ from decide_fixtures import (
     _record_path,
     _run,
 )
+
+from noni import _decide_flags
 
 # decide.py is the ledger's only writer, so a run that resolved its ledger from
 # the cwd rather than --repo would silently steer a different project. The three
@@ -168,7 +178,14 @@ def test_a_malformed_slug_exits_two(tmp_path):
 
 def test_a_filename_collision_exits_four(tmp_path):
     """An existing record of the same id is never overwritten: the run refuses
-    (exit 4) and leaves the existing bytes alone."""
+    (exit 4) and leaves the existing bytes alone.
+
+    The fix line is the committed record's own: a name another committed record
+    holds is the one state that asks for another slug, asserted whole-line against
+    the product's constant rather than as a substring an added sentence would slip
+    beside. (The uncommitted-draft half of this refusal, which this suite's fixtures
+    cannot plant, is in ``test_decide_collision_draft_hint.py``.)
+    """
     repo = _baseline_repo(tmp_path)
     rel = f"noni/decisions/{NEW_ID}.json"
     _commit_tree(repo, rel, _record_json(NEW_ID, "decided", "yes", None), f"steering: {NEW_ID}",
@@ -177,8 +194,51 @@ def test_a_filename_collision_exits_four(tmp_path):
     proc = _decide(repo, *ANSWERED)
     assert proc.returncode == 4, proc.stderr
     assert "already exists" in proc.stderr
+    assert fix_lines(proc.stderr) == [_decide_flags._TAKEN_HINT], proc.stderr
     assert _git_e2(repo, "show", f"HEAD:{rel}").stdout == before
     assert _porcelain(repo, rel) == ""
+
+
+def test_an_unanswered_ls_files_probe_never_prints_the_draft_hint(tmp_path, monkeypatch):
+    """A collision probe git did not answer keeps today's advice: no guessing.
+
+    The draft sentence tells the operator to commit or delete a file, and reading a
+    hung or failed ``ls-files`` as "not tracked" would print that for a committed
+    record -- advice that deletes a record from the ledger. Two unanswered shapes are
+    injected, a failure and the timeout code, and each must answer with the slug hint.
+    The injection is the package's own ``subprocess.run``, the seam the spy in
+    ``decide_inprocess_fixtures`` replaces, scoped to the repo under test so the
+    harness's own fixture calls stay real; the run is driven in-process because a
+    launched child cannot see a patch of this process. The record path's pathspec is
+    asserted too, so a green run cannot be one that answered no call at all.
+    """
+    for broken in ((128, "fatal: index.lock exists"), (124, "timed out")):
+        repo, rel = plant_committed(tmp_path, subdir=f"probe-{broken[0]}")
+        asked = collision_probe_run(repo, broken, monkeypatch)
+        assert ("ls-files", "--error-unmatch", "--", rel) in asked, \
+            f"{broken}: the collision probe was never asked: {asked}"
+
+
+def test_an_untracked_pipe_at_the_record_path_never_prints_the_draft_hint(tmp_path):
+    """The regular-file half of the probe is held to the same honesty as the git half.
+
+    Untracked is not the same claim as regular, and the two halves of the probe are two
+    questions: ``ls-files`` answers 1 for a draft and for a named pipe alike, so the draft
+    sentence can only be earned by the ``lstat`` the pre-fix probe never took. The pipe is
+    planted on the record's own path, and the case asserts the refusal left a pipe there:
+    advice to "commit it, or delete the file" would have sent the operator to commit a
+    path the ledger cannot hold. A case that read only the fix line would stay green on a
+    run that never asked the kind question at all, so the state itself is asserted too.
+    """
+    repo, rel = plant_committed(tmp_path, subdir="pipe-no-kind")
+    pipe = plant_fifo_at_the_record_path(repo, rel)
+    proc = _decide(repo, *ANSWERED)
+    assert proc.returncode == 4, proc.stderr
+    assert fix_lines(proc.stderr) == [_decide_flags._TAKEN_HINT], proc.stderr
+    assert stat.S_ISFIFO(os.lstat(pipe).st_mode), "the refused pipe must still be a pipe"
+    # The refusal staged nothing of its own: the only row is the fixture's deletion of
+    # the committed record, which is what made the pipe's path untracked to begin with.
+    assert _porcelain(repo, "noni/decisions") == f"D  {rel}", _porcelain(repo)
 
 
 def test_an_argparse_failure_exits_two(tmp_path):

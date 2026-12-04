@@ -145,8 +145,10 @@ def _why_max() -> int:
 
 
 def _fail(code: int, message: str, hint: str | None = None) -> int:
-    """Print a refusal to stderr as a headline plus a 'fix:' line naming the
-    command that resolves it, and hand back the exit code.
+    """Print 'decide: <message>' plus a 'decide: fix: <hint>' line, and return ``code``.
+
+    The one stderr printer every refusal goes through, so the prefix names the command
+    run and the hint lands on its own line.
     """
     label = f"{labels.DECIDE}:"
     print(label, message, file=sys.stderr)
@@ -206,16 +208,14 @@ def _pair_flags_to_questions(flag: str, pairs: list[tuple[str, str]],
                              seen: set[str]) -> int | None:
     """The exit code printed when ``pairs`` names a question no ``--question`` asks.
 
-    The rule is :func:`noni.ledger_schema.pair_refusal`, shared with the record schema
-    so an orphan id is refused one way wherever it is found.
+    The rule is :func:`noni.ledger_schema.pair_refusal`, shared with the record schema.
     """
     refusal = _schema.pair_refusal(flag, pairs, seen)
     return None if refusal is None else _fail(EXIT_USAGE, *refusal)
 
 
 # The record's name and path spellings (``_record_name``), and what a clean flag check
-# hands the run: the two date answers (day for the name, instant for the field), the
-# questions and the ids left open.
+# hands the run: the two date answers, the questions and the open ids.
 RecordName = tuple[str, Path, str, list[str], list[str]]
 _Checked = tuple[str, str, list[dict], list[str]] | int
 
@@ -253,8 +253,7 @@ def _refuse_linked_state(repo: Path) -> int | None:
 
     :func:`noni._decide_flags.refuse_linked_state` walks the components and words the
     two lines; this seam pins the call to :data:`EXIT_GIT`, the code docs/PRODUCT.md 7
-    gives ``decide`` for a wrong path. It runs in ``main()`` BEFORE :func:`_identity`,
-    so a linked tree is refused by noni and not read through by the git probes.
+    gives ``decide`` for a wrong path, and ``main()`` asks it before :func:`_identity`.
     """
     return _decide_flags.refuse_linked_state(_fail, EXIT_GIT, repo, _GUARDED_DIRS)
 
@@ -293,7 +292,7 @@ def _write_pair(repo: Path, record_path: Path, record: dict, target_rel: str | N
 
 def _commit(repo: Path, rels: list[str], target_rel: str | None, record_rel: str,
             committed_bytes: bytes | None, message: str) -> int | None:
-    """Stage and commit exactly this run's paths, or the exit code of the refusal.
+    """Stage and commit exactly this run's paths, or the refusal's exit code.
 
     The two git steps and their rollback are :func:`noni._writer.stage_and_commit`.
     """
@@ -346,13 +345,14 @@ def _refuse_unwritten(repo: Path, rels: list[str], target_rel: str | None,
                                     exc)
 
 
-def _refuse_taken_name(record_path: Path) -> int:
+def _refuse_taken_name(record_path: Path, record_rel: str, repo: Path) -> int:
     """The exit-4 refusal for a record name that is already spoken.
 
-    ``is_file()`` follows a link, so a link read as free and the replace wrote through
-    it; the wording is :mod:`noni._decide_flags`' and the code is this writer's.
+    The writer asked ``lexists``, never ``is_file()``, which follows a link. The bit it
+    hands the helper -- a regular file git does not track -- is its own leftover draft.
     """
-    return _decide_flags.refuse_taken_name(_fail, EXIT_COLLISION, record_path)
+    return _decide_flags.refuse_taken_name(_fail, EXIT_COLLISION, record_path,
+                                           gitwrite.untracked_draft(repo, record_rel))
 
 
 def _validate_usage(args: argparse.Namespace) -> _Checked:
@@ -445,7 +445,7 @@ def main(argv: list[str] | None = None) -> int:
     record_id, record_path, record_rel, record_paths, target_paths = _record_name(
         repo, ledger, date_part, args.slug)
     if _path_is_taken(record_path):
-        return _refuse_taken_name(record_path)
+        return _refuse_taken_name(record_path, record_rel, repo)
 
     target: tuple[Path, dict, bytes] | None = None
     target_rel: str | None = None

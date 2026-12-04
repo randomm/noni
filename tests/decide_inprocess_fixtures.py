@@ -18,6 +18,7 @@ import subprocess
 from pathlib import Path
 from typing import Callable
 
+from _harness import run_decide
 from decide_fixtures import (
     ANSWERED,
     BASE,
@@ -342,6 +343,22 @@ def _decide_in_process(repo: Path, *args: str, env: dict | None = None,
                     os.environ[key] = value
     return subprocess.CompletedProcess(argv, returncode=code,
                                        stdout=out.getvalue(), stderr=err.getvalue())
+
+
+def _unanswered_run(repo: Path, *args: str,
+                    env: dict | None = None) -> subprocess.CompletedProcess[str]:
+    """A launched ``decide`` run of the standard id whose question is left unanswered.
+
+    A chain-root record (no ``--answer``, no ``--supersedes``) is the only shape a
+    --no-commit run writes and the census still reads as a real record, which is what
+    makes a leftover draft under the standard id plantable for real. The flag set is
+    ``_decide``'s own minus the answer, and ``args`` are appended as ``_decide``
+    appends them, so a caller asks for ``--no-commit`` and gets the product's own
+    draft-first route with its own renderer.
+    """
+    _pin_identity(repo, "Replay")
+    return run_decide(repo, "--slug", "scheduler", "--date", NEW_DATE,
+                      *BASE, *QUESTION, *OPTIONS, *args, env=env)
 
 
 def _supersede_in_process(repo: Path, write_fails_on: str | None, staged_target: bool = True,

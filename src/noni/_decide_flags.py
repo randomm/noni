@@ -45,9 +45,8 @@ Three seams, because this writer has three paths it may not use blindly:
   asks the same question before its ``mkdir``, because ``Path.is_dir`` follows a link and
   answered "already there" for a linked ledger, making the mkdir a no-op and the
   destination a tree outside the repository.
-- :func:`refuse_taken_name` is the collision check ``Path.is_file`` cannot make:
-  ``is_file()`` follows a link, so a name already spoken as a link reads as free and the
-  atomic replace that follows writes through it.
+- :func:`refuse_taken_name` is the collision check ``Path.is_file`` cannot make, and the
+  only refusal that asks git whether the name it found is this writer's own draft.
 
 Every seam prints through the caller's printer and takes its exit constant, so the
 prefix is the command run and the number the docs state. Each is two statements at its
@@ -91,9 +90,8 @@ Fail = Callable[[int, str, str | None], int]
 LineFree = Callable[[object], bool]
 
 # The same rule plus a length bound, for a flagged value that carries one (a record's
-# ``why``). Handed in rather than imported for ``LineFree``'s reason: shape and number
-# belong to the schema the census reads, and a copy is how a writer starts accepting
-# what it reports.
+# ``why``). Handed in as :data:`LineFree` is: shape and number belong to the schema the
+# census reads, and a copy here is how a writer starts accepting what it reports.
 BoundedLine = Callable[[object, int], bool]
 
 
@@ -124,10 +122,9 @@ def run_instant() -> str:
     Reads the wall clock through :func:`noni.orderstate.now_iso`, the parser the ordering
     writers' ``--now`` flag already goes through, so every timestamp noni writes has one
     owner for its shape: second resolution, no sub-second carry to make two stamps of one
-    instant compare unequal. It takes no argument, reads no environment and has no failure
-    to report: a system clock is not an input this writer can be handed a malformed one
-    of, so there is no refusal here to design around and no fallback to invent. A run asks
-    it at most once, from :func:`date_pair`, which cuts both halves of the record's date
+    instant compare unequal. It reads no environment and has no failure to report: a clock
+    is not an input handed in malformed, so there is no fallback to invent. A run asks it
+    at most once, from :func:`date_pair`, which cuts both halves of the record's date
     from that single answer.
     """
     return now_iso(None)[0]
@@ -157,10 +154,8 @@ def parse_date(date: str | None, *, fail: Fail,
     The pair comes from :func:`date_pair`, which reads the clock once for it, so a run
     cannot file a record whose id names one day and whose field names another around
     midnight. ``None`` for the flag's absence means 'this run, UTC' and is not a refusal
-    the flag can earn: the clock is not a flag, so nothing a caller passes can make this
-    half refuse, and the refusals here are the two the flag's own shape has. The return
-    shape (a value or the code the caller's printer already printed) is the same one
-    every rule here keeps.
+    the flag can earn. The return shape (a value or the code the caller's printer already
+    printed) is the same one every rule here keeps.
     """
     if date is None:
         # The flag's absence is not a refusal the flag can earn, and the calendar has no
@@ -394,12 +389,15 @@ def check_supersede(supersedes: str | None, date: str | None,
 # Positional so a writer hands in its own ``_fail`` and keeps its prefix.
 Printer = Callable[[int, str, str], int]
 
-# The two lines the collision refusal prints, spelled once. The record id is unique
-# across the ledger because the id IS the filename, built from --date and --slug, so
-# the only repair the writer can offer is another slug, which is what the hint says:
-# one refusal names both the rule and the way to satisfy it.
+# The two lines the collision refusal prints, spelled once. The record id IS the
+# filename, built from --date and --slug, so a name another committed record holds asks
+# for another slug. An untracked regular file under the name is this writer's own draft
+# left uncommitted, and the way out of that is to commit it or delete it, not to pick a
+# slug, which is what the second hint says: a probe that answered nothing keeps the first.
 _TAKEN_HEADLINE = "{path} already exists; record ids are unique across the ledger"
 _TAKEN_HINT = "choose a slug nobody has taken"
+_TAKEN_DRAFT_HINT = ("it is an uncommitted draft: commit it, or delete the file, "
+                     "then run decide again")
 
 
 def refuse_linked_state(printer: Printer, code: int, repo: Path,
@@ -461,8 +459,8 @@ def _relative(root: Path, path: Path) -> str:
 
     The writers pass a ledger derived from the same ``--repo`` they hand in, so the normal
     case is a one-word ``relative_to``; a path off the root is spelled verbatim and the
-    guard's own bounds reject it rather than inspect it -- a caller cannot aim the
-    directory question above its state root.
+    guard's own bounds reject it rather than inspect it, so no caller can aim the
+    directory question above its own state root.
     """
     try:
         return path.relative_to(root).as_posix()
@@ -480,8 +478,7 @@ def refuse_ledger_allocation(printer: Printer, label: str, code: int, repo: Path
     :func:`noni._writer.allocate_ledger`, which creates the absent directory the first
     record needs. Absent is created, a real directory is accepted as it stands, a link or
     odd kind comes back as the guard's refusal rather than a mkdir through it. A caller
-    asks only after the tree proved a work tree with an identity, so a run refused for
-    another reason never creates the path it was refused at.
+    asks only after the tree proved a work tree with an identity.
     """
     refused = _allocation_refusal(repo, ledger)
     if refused is not None:
@@ -490,11 +487,14 @@ def refuse_ledger_allocation(printer: Printer, label: str, code: int, repo: Path
     return None if made is None else printer(code, *made)
 
 
-def refuse_taken_name(printer: Printer, code: int, record_path: Path) -> int:
+def refuse_taken_name(printer: Printer, code: int, record_path: Path,
+                      uncommitted_draft: bool = False) -> int:
     """The exit code for a record name that is already spoken.
 
-    The writer asks this after its guards cleared the directory, so anything standing at
-    the record's path -- file, directory or link -- is a collision and not a name to
-    reuse: the answer is always another slug.
+    Anything at the record's path -- file, directory or link -- is a collision. The
+    caller's bit says it is a regular file git does not track, where another slug is the
+    wrong advice; every other kind, and an answer the probes did not give, gets the
+    slug hint. The headline is the same for both, and both print through the caller.
     """
-    return printer(code, _TAKEN_HEADLINE.format(path=record_path), _TAKEN_HINT)
+    hint = _TAKEN_DRAFT_HINT if uncommitted_draft else _TAKEN_HINT
+    return printer(code, _TAKEN_HEADLINE.format(path=record_path), hint)

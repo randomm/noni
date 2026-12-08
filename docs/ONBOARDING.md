@@ -76,6 +76,27 @@ the census at the end of a session, or in CI, to have it read what the session l
 behind: [`skills/census/SKILL.md`](../skills/census/SKILL.md) owns its exit codes and
 what each row means, and the quickstart owns the one line that runs it.
 
+## Reporting friction with noni
+
+When noni does not do what you meant, tell the maintainer, and send what makes the
+report verifiable. The output verbatim is what decides it: a result relayed through
+another agent without its raw output is unverified, and a report that leads with the
+observed failure and the exact command line holds up far better than one that leads
+with a diagnosis.
+
+- The exact command line as typed.
+- Which noni ran: `noni --version` and `command -v noni`, and when it ran from a
+  source checkout, that checkout's commit, from plain git (`git log -1 --format=%h`
+  in the checkout), not from a noni command.
+- The exit code.
+- What you expected, and OBSERVED kept apart from ASSUMED: what the tool printed
+  in one paragraph, what you think is happening in another.
+
+Send none of it as an attachment. No transcripts, logs, repository files, `git config`
+output or record contents: those carry a project's own vocabulary and sometimes a host
+name. Project names, people, hosts and absolute paths become placeholders, and record
+ids and slugs too, unless a generic word already says it.
+
 ## Where the detail lives
 
 - Flags, verbs and exit codes for one writer: the `SKILL.md` links above.

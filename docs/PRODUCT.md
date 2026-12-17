@@ -67,8 +67,11 @@ this field have converged on:
 - **Record shape** (an ADR skeleton plus the fields a steer needs): `{id, date, asked_by, question,
   options[], answer, by, scope, status, supersedes}` under the repo's ledger
   path. `status` adopts one/many/stranger semantics with the git-attribution
-  caveat: `by` is a commit author, forgeable locally — default posture is
-  signed commits; stranger-detection is advisory until forge-verified pushes.
+  caveat: `by` is a commit author, forgeable locally, and `decided_by` is
+  self-attested text; the writers create their commits unsigned by design, and
+  noni neither produces nor checks signatures. Stranger-detection is advisory.
+  Signing commits and restricting who may push are controls of the project's
+  git host or clone, which a team requires there if it wants them.
 
 ## 5. Claims — why the census decides
 

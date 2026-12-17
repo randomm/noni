@@ -165,9 +165,12 @@ edited in place.
 
 `by` is the **git author of the record's commit**, read with
 `git log -1 --format=%an -- <record path>`, not from the file body. It answers
-who committed, never who decided, and no flag sets it. This is
-forgeable locally; the default posture is signed commits, and stranger-detection
-is advisory until forge-verified pushes. The census types `by` as a non-empty
+who committed, never who decided, and no flag sets it. It is
+forgeable locally, and `decided_by` is self-attested text. The writers create
+their commits unsigned by design, and noni neither produces nor checks
+signatures; any attribution check a reader makes is advisory. Signing commits
+and restricting who may push are controls of the project's git host or clone,
+which a team requires there if it wants them. The census types `by` as a non-empty
 string and prints no attribution of its own, so a forged file body buys no author:
 the commit is the only answer. The full attribution rule is in
 `references/decisions.md`.
@@ -263,8 +266,8 @@ it belonged to has been removed, so no entry point runs a register.
 - **Never answer for the operator.** This is a protocol rule agents follow, not
   something the census enforces: git cannot distinguish an operator answer from
   an agent-written one (agents commit under the operator's identity), so the
-  census does not check confirmation and does not claim to. Signed operator
-  confirmation, where git can see it, is a follow-up.
+  census does not check confirmation and does not claim to. noni does not check
+  commit signatures.
 - **The answer is confirmed, not written.** A record with an `answer` is a
   confirmed record; an unconfirmed candidate commits nothing. A declined steer
   that is recorded at all is an open chain-root record with every `answer`

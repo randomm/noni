@@ -74,8 +74,7 @@ triggers the commit. The commit only happens after confirmation.
 The agent never answers for the operator. This is a **protocol rule agents
 follow** — not something the census can verify: git cannot distinguish an
 operator answer from an agent-written answer (agents commit under the
-operator's identity), and signed, forge-verifiable confirmation is deferred to
-a follow-up. Concretely:
+operator's identity), and noni does not check commit signatures. Concretely:
 
 - A record with an `answer` must come from an operator confirmation, by agent
   discipline.

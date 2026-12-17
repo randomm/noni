@@ -15,12 +15,54 @@ from _harness import (
     DECIDE,
     REPO,
 )
+from docs_commands import read
 from harness_paths import in_scratch
 from ledger_schema_fixtures import WHY_FIELD, WHY_MAX, product_why_max
+from quickstart_page import flowed_text
 
 # The two steering-ledger documents that carry the rationale's field row.
 SKILL = REPO / "skills" / "steering-ledger" / "SKILL.md"
 REFERENCES = REPO / "skills" / "steering-ledger" / "references" / "decisions.md"
+# The third page that carried the signing sentence, and the page whose
+# anti-fabrication section used to promise signed confirmation "deferred to a
+# follow-up". Both are read by the posture test below, so a sentence claiming a
+# signing posture cannot come back on any of the three.
+MODES = REPO / "skills" / "steering-ledger" / "references" / "modes.md"
+PRODUCT = REPO / "docs" / "PRODUCT.md"
+
+# The false posture, as the three pages wrote it. Lower-cased and compared on
+# whitespace-collapsed text (the suite's locator idiom), because the sentence
+# wrapped at different columns on each page and a locator that depended on the
+# column would pass on a rewrap of the very sentence it exists to catch.
+SIGNED_POSTURE = "default posture is signed commits"
+
+# What the pages say in its place. Each is the fact the writers' code backs, and
+# each is located word by word (``_states`` below), so a rewrap of the page is a
+# passing edit and a dropped fact is not: the first is the true posture, the
+# second is the limit of what noni does.
+UNSIGNED_BY_DESIGN = "the writers create their commits unsigned by design"
+NO_SIGNATURE_CHECK = "noni neither produces nor checks signatures"
+# The one clause each follow-up page now carries, and the two phrasings it
+# replaced. Located word by word like the facts above.
+NO_SIGNATURE_CHECK_CLAUSE = "noni does not check commit signatures"
+DEFERRED_CONFIRMATION = "signed, forge-verifiable confirmation is deferred"
+SIGNED_CONFIRMATION_PROMISE = "signed operator confirmation"
+
+
+def _flowed(path) -> str:
+    """One page, with its markdown wrapping collapsed to single spaces."""
+    return flowed_text(read(path))
+
+
+def _states(flowed: str, phrase: str) -> bool:
+    """Whether one phrase reads as stated, word by word across any wrapping.
+
+    Case-insensitive: what a page owes is the words a reader reads, and where the
+    sentence began is the page's business. The same shape as
+    ``tests/test_onboarding_friction.py``'s reader, for the same reason.
+    """
+    return re.compile(r"\s+".join(re.escape(word) for word in phrase.split()),
+                      re.IGNORECASE).search(flowed) is not None
 
 
 def _field_rows(text: str, field: str) -> list[str]:
@@ -273,3 +315,75 @@ def test_the_skill_pages_say_which_field_answers_who_committed_and_who_decided()
     assert by_rows and "who committed" in by_rows[0], by_rows
     decided_rows = _field_rows(text, "decided_by")
     assert decided_rows and "who decided" in decided_rows[0], decided_rows
+
+
+# --- the signing posture: what the writers actually do (issue #255) ----------
+
+def test_no_page_claims_a_signed_commit_posture_the_writers_do_not_keep():
+    """No page states "default posture is signed commits", and the three that did
+    now state the true posture.
+
+    The writers pass ``-c commit.gpgsign=false`` on every commit they make, so
+    noni's own records are unsigned even in a project whose operator configured
+    signing, and noni reads git's signature status nowhere. For three pages to
+    say the default posture was signed commits was to describe an operator-side
+    expectation as if it were the tool's behaviour, which is the kind of claim an
+    operator trusts and never checks. Pinned as a negative over the three pages
+    and positively on the two facts that replace the sentence, so a page cannot
+    drop the truth while keeping the fiction out.
+    """
+    for path in (PRODUCT, SKILL, REFERENCES):
+        rel = path.relative_to(REPO).as_posix()
+        flowed = _flowed(path)
+        assert not _states(flowed, SIGNED_POSTURE), (
+            f"{rel} again claims {SIGNED_POSTURE!r}, a posture the writers' own "
+            "commit command contradicts")
+        for fact in (UNSIGNED_BY_DESIGN, NO_SIGNATURE_CHECK):
+            assert _states(flowed, fact), (
+                f"{rel} no longer states {fact!r}, the correction that replaced "
+                "the signing sentence")
+
+
+def test_the_follow_up_pages_say_signatures_are_not_checked():
+    """The two pages that deferred signed confirmation to a follow-up now say the
+    truth in one clause each.
+
+    "Deferred to a follow-up" promised a signing feature noni does not have
+    planned, which is the same false posture as the sentence above in a subtler
+    shape: a reader could wait for a check that is never coming. Pinned both ways,
+    so neither phrasing can come back.
+    """
+    for path in (SKILL, MODES):
+        rel = path.relative_to(REPO).as_posix()
+        flowed = _flowed(path)
+        assert _states(flowed, NO_SIGNATURE_CHECK_CLAUSE), (
+            f"{rel} no longer says noni does not check commit signatures")
+        assert not _states(flowed, DEFERRED_CONFIRMATION), (
+            f"{rel} again defers signed confirmation to a follow-up that is not "
+            "planned")
+        assert not _states(flowed, SIGNED_CONFIRMATION_PROMISE), (
+            f"{rel} again promises signed operator confirmation")
+
+
+def test_the_unsigned_by_design_fact_is_read_from_the_writers_and_not_retyped():
+    """The pages' claim about unsigned commits is checked against the argv the
+    writers build, so a page and a test cannot agree with each other while both
+    drift away from the code.
+
+    Both writers build one hardened command line and every commit they make goes
+    through it, so the flag in those two lists is the fact the pages state. Read
+    the way ``tests/test_order_writer_git_layer.py`` reads it for the order half:
+    the joined argv, never a copy of the sentence.
+    """
+    from noni import gitwrite, order_gitwrite
+
+    joined_records = " ".join(gitwrite.run_git(REPO, "status", "--porcelain").args)
+    order_argv = order_gitwrite._git_command(REPO, "commit", "-m", "x")
+    joined_order = " ".join(order_argv)
+    for name, joined in (("gitwrite.run_git", joined_records),
+                         ("order_gitwrite._git_command", joined_order)):
+        assert "-c commit.gpgsign=false" in joined, (
+            f"{name} no longer builds its commit command with "
+            f"commit.gpgsign=false, so 'unsigned by design' is false on the "
+            f"pages: {joined}")
+

@@ -115,9 +115,12 @@ git log -1 --format=%an -- noni/decisions/<id>.json
 not from the file body. A forged `by` in the file body decides nothing: neither the
 census nor `noni brief` prints attribution at all, so the only `by` a reader gets is
 the one git gives back for the commit, and the census does not flag a
-mismatch between body and commit. The default posture is signed commits;
-stranger-detection is advisory until forge-verified pushes. This mirrors the
-precedent that a reply edited by a non-allowed account voids the reply — the
+mismatch between body and commit. The writers create their commits unsigned
+by design, and noni neither produces nor checks signatures, so any attribution
+check is advisory. Signing commits and restricting who may push are controls of
+the project's git host or clone, which a team requires there if it wants them.
+This mirrors the precedent that a reply edited by a non-allowed account voids
+the reply — the
 author is the legitimacy check, and it is the commit author, not the body.
 
 ### Who decided, when the commit author is not that person

@@ -52,11 +52,12 @@ and the command needs no harness to run on its own.
 
 The state tree is trusted operator content, and `noni brief` puts selected text
 from it into an agent's context: the intent's purpose, the order reasons, the newest
-live decisions' question, answer and why. Control characters are removed, the length
-bounded, otherwise the text arrives as it was written. Whoever can write the state
-tree can steer the sessions that read the brief. Keep the writers to the project's
-owners (a separate private state repository, say) and review changes to the state
-tree as you would an instruction file. noni cannot tell an agent the text is safe.
+live decisions' question, answer and why. Control characters are removed, whitespace
+runs are collapsed, the length bounded, otherwise the words arrive as written.
+Whoever can write the state tree can steer the sessions. Keep the writers to the
+project's owners (a separate private state repository, say) and review changes to
+the state tree as you would an instruction file. noni cannot tell an agent the text
+is safe.
 
 ## The per-session protocol
 

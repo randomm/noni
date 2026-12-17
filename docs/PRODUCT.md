@@ -223,9 +223,12 @@ line, echoed and never recomposed. An order row names its subject, the record th
 position and the reason the operator gave for it: an entry that names an issue prints `#N`,
 then `(<decision id>)`, then the reason after a mark when it carries one. A decision row of a
 record that asked one question on purpose prints its statement and its reason, with no
-boilerplate question, and the reason is what the row's bound keeps when the two cannot both
-fit: the head is then clipped at a word boundary rather than mid-word, and the clip mark (the
-page's own `...` line) stays on the row. It writes nothing, so running it leaves
+boilerplate question: clips fall on a word boundary rather than mid-word, and the clip mark (the
+page's own `...` line) stays on the row. For a record with exactly one question, when the row
+goes past the bound the question text yields first, then the reason is trimmed only as far as
+needed to leave the answer up to `ANSWER_FLOOR` (100) characters, and only then is the answer
+clipped. A record with more than one question keeps the head clipped and the reason
+whole. It writes nothing, so running it leaves
 `git status --porcelain` empty too, and it prints the same bytes twice over one tree at one
 `--now`. It has no verdict of its own about a file it cannot read: a part whose artifact is
 absent prints empty;

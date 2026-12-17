@@ -322,7 +322,7 @@ def _single_question_row(record_id: str, segment: str, answer: str,
     answer_room = TEXT_LIMIT - len(REASON_SEPARATOR) - len(record_id) \
         - len(RECORD_SEPARATOR) - len(reason_text) - 3
     head_text = record_id + RECORD_SEPARATOR \
-        + _clipped(answer, min(answer_room, floor + 3))
+        + _clipped(answer, max(answer_room, floor + 3))
     return page_line(head_text + REASON_SEPARATOR + reason_text, TEXT_LIMIT, frozenset())
 
 

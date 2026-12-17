@@ -349,6 +349,24 @@ def test_product_section_7_states_the_rules_and_the_empty_order_line() -> None:
     # only statement that the queue it lists was never read against closed issues.
     assert brief_page.NOT_CHECKED_CLOSED in section
     assert "--issue-state" in section
+    # The answer's floor: named by the product's own constant, and never by a typed number.
+    assert "ANSWER_FLOOR" in section
+    assert str(brief_page.ANSWER_FLOOR) in section
+    # The order the single-question row yields its parts in: question, then reason,
+    # then answer. The section lost the rule when a reword dropped one of these words.
+    floor_rule = section[section.index("exactly one question"):]
+    assert floor_rule.index("question text") < floor_rule.index("reason")
+    assert floor_rule.index("reason") < floor_rule.index("answer")
+    # The clip mark is on the row the rule describes, and clips fall on a word: both
+    # claims ride in the sentences ahead of the ordering rule, so they are asked of
+    # the whole passage the decision row's rule occupies, from its first clause on.
+    assert brief_module.ELLIPSIS in section[section.index("decision row"):]
+    assert "word boundary" in section[section.index("decision row"):]
+    # Each claim the reworded sentence replaced: no boilerplate question, the mark
+    # stays on the row, and the multi-question row keeps the head clipped whole-reason.
+    assert "no boilerplate question" in section
+    assert "stays on the row" in section[section.index("decision row"):]
+    assert "more than one question keeps the head clipped and the reason whole" in section
 
 
 def _rule_tokens(rule: str) -> tuple[str, ...]:

@@ -75,15 +75,17 @@ def _floor_row(record_id: str, answer: str, reason: str) -> str:
     """The row the page builds for an answer over its floor, composed the rule states.
 
     The reason takes the room the floor leaves it; the head the room that clip leaves it,
-    its answer cut to the floor at the most. The finished line goes through the page's own
-    rendering, so whitespace is collapsed and the bound applied.
+    its answer cut to the floor at the least -- the mark's own three characters come out
+    of the room beside the floor, never off it. The finished line goes through the page's
+    own rendering, so whitespace is collapsed and the bound applied.
     """
     clipped_reason = _clip(reason, _reason_room(record_id, brief_page.ANSWER_FLOOR))
     answer_room = (brief_page.TEXT_LIMIT - len(brief_page.REASON_SEPARATOR)
                    - len(record_id) - len(brief_page.RECORD_SEPARATOR)
                    - len(clipped_reason) - 3)
     head = (record_id + brief_page.RECORD_SEPARATOR
-            + _answer_clip(answer, min(answer_room, brief_page.ANSWER_FLOOR + 3)))
+            + _answer_clip(answer, max(answer_room,
+                                       brief_page.ANSWER_FLOOR + 3)))
     return _page(head + brief_page.REASON_SEPARATOR + clipped_reason)
 
 
@@ -266,3 +268,54 @@ def test_brief_a_multi_question_row_still_loses_its_head_and_keeps_the_reason() 
     assert row.endswith(brief_page.REASON_SEPARATOR + reason)
     assert "Name it?" not in row
     assert len(row) <= brief_page.TEXT_LIMIT
+
+
+def _visible_answer(row: str, record_id: str, answer: str) -> int:
+    """How many characters of ``answer`` the row shows, counted from the row itself.
+
+    The row's head runs from the id's separator to the reason's; what sits there is the
+    page's own rendering of the answer, clipped or whole. It is matched back against the
+    answer from its front -- the page cuts from the tail -- so the count is the answer's
+    prefix the row holds, with the row's clip mark discounted and no clipper retyped.
+    """
+    start = row.index(brief_page.RECORD_SEPARATOR) + len(brief_page.RECORD_SEPARATOR)
+    shown = row[start:row.index(brief_page.REASON_SEPARATOR)]
+    limit = len(answer) if len(answer) < len(shown) else len(shown)
+    while limit and answer[:limit] != shown[:limit]:
+        limit -= 1
+    if shown[limit:limit + 3] == brief_module.ELLIPSIS:
+        return limit
+    return limit
+
+
+def test_brief_an_over_floor_answer_shows_its_floor_whenever_the_reason_yields() -> None:
+    """The mark's own three characters never come off the answer's floor.
+
+    Where the answer is over :data:`ANSWER_FLOOR` and the reason had to be trimmed for the
+    row to hold the floor, the answer shows at least the floor before its clip mark. The
+    clip costs three of the room it is cut into, so an answer clipped to ``floor + 3``
+    showed 97 -- every corner here (a 101-character answer beside a 200-character reason,
+    and a 150-character answer beside a 280-character one, wordy and one-token) showed
+    97 of the promised 100. A row that fits its answer whole is not the shape: there
+    the answer prints whole with no mark, and the count equals its length.
+    """
+    for answer_length, reason_length in ((101, 150), (101, 200), (101, 280),
+                                         (103, 150), (103, 280), (104, 200),
+                                         (150, 150), (150, 200), (150, 280),
+                                         (240, 150), (240, 200), (240, 280)):
+        for wordy in (True, False):
+            answer = (("answer " * (answer_length // 7 + 2))[:answer_length]
+                      if wordy else "T" * answer_length)
+            reason = (("reason " * (reason_length // 7 + 2))[:reason_length]
+                      if wordy else "w" * reason_length)
+            row = brief_page_rows.decision_row(record_id="r9", question="Q" * 150,
+                                               answer=answer, why=reason)
+            assert row is not None
+            assert len(row) <= brief_page.TEXT_LIMIT
+            head = row[row.index(brief_page.RECORD_SEPARATOR)
+                       + len(brief_page.RECORD_SEPARATOR):
+                       row.index(brief_page.REASON_SEPARATOR)]
+            if head.endswith(brief_module.ELLIPSIS) or len(head) < len(answer):
+                assert _visible_answer(row, "r9", answer) >= brief_page.ANSWER_FLOOR, (
+                    f"answer {answer_length}, reason {reason_length}, "
+                    f"wordy {wordy}: {row}")

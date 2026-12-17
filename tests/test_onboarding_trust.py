@@ -40,6 +40,7 @@ CLAIMS = (
 FORBIDDEN = ("protects against", "guards against", "prevents prompt injection",
              "mitigates injection", "checks signatures", "verifies signatures",
              "is enforced", "are enforced")
+CLOSING = "noni cannot tell an agent the text is safe"  # the statement's last words
 
 def _page() -> str:
     assert ONBOARDING.is_file(), "docs/ONBOARDING.md is missing"
@@ -104,6 +105,16 @@ def test_the_statement_claims_no_protection_the_brief_does_not_provide() -> None
     assert not named, (
         f"the trust statement claims a protection noni does not provide: {named}")
 
+def test_the_statement_ends_on_the_no_safety_verdict() -> None:
+    # Nothing may be appended after it, so no reassurance can hide under the cap.
+    flowed = _statement(_page())
+    assert flowed.endswith("."), (
+        f"the trust statement no longer ends on {CLOSING!r}: it trails "
+        f"{flowed[len(flowed) - len(CLOSING):]!r}")
+    final = [s for s in flowed.split(".") if s.strip()][-1].strip()
+    assert _states(final, CLOSING) and len(final) == len(CLOSING), (
+        f"the trust statement no longer ends on {CLOSING!r}: {flowed[-60:]!r}")
+
 def test_the_statement_is_short_carries_no_fence_and_no_em_dash() -> None:
     statement = _statement(_page())  # fails first if the statement is gone
     widest = max(len(line) for line in _last_paragraph(_page()))
@@ -135,12 +146,19 @@ def test_the_reader_fails_on_a_page_without_the_statement() -> None:
         test_the_page_carries_the_statement_under_the_agent_reads_first_heading,
         test_the_statement_names_every_part_of_the_trust_claim,
         test_the_statement_is_short_carries_no_fence_and_no_em_dash,
-        test_the_statement_is_a_single_paragraph_within_its_line_cap)
+        test_the_statement_is_a_single_paragraph_within_its_line_cap,
+        test_the_statement_claims_no_protection_the_brief_does_not_provide,
+        test_the_statement_ends_on_the_no_safety_verdict)
     for cut, claims in ((_without_section(page), all_claims[:3]),
                         (_without_statement(page), all_claims)):
         for claim in claims:
             with pytest.raises(AssertionError):
                 _against(claim, cut)
+
+def test_no_pinned_phrase_is_listed_twice() -> None:
+    pinned = [phrase for _, phrases in CLAIMS for phrase in phrases] + list(FORBIDDEN)
+    assert len(pinned) == len(set(pinned)), (
+        "a pinned phrase is listed twice, so a removal check can pass vacuously")
 
 def _against(claim, page: str) -> None:
     original = _page

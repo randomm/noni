@@ -357,6 +357,11 @@ def test_product_section_7_states_the_rules_and_the_empty_order_line() -> None:
     floor_rule = section[section.index("exactly one question"):]
     assert floor_rule.index("question text") < floor_rule.index("reason")
     assert floor_rule.index("reason") < floor_rule.index("answer")
+    # The two branches of the answer's fate, and the fits case, pinned in the same
+    # window: the floor value comes from the constant, never a typed number.
+    assert (f"an answer at or under `ANSWER_FLOOR` ({brief_page.ANSWER_FLOOR}) "
+            "characters is kept whole") in floor_rule
+    assert "a row that fits prints unchanged" in floor_rule
     # The clip mark is on the row the rule describes, and clips fall on a word: both
     # claims ride in the sentences ahead of the ordering rule, so they are asked of
     # the whole passage the decision row's rule occupies, from its first clause on.

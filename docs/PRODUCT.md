@@ -224,10 +224,12 @@ position and the reason the operator gave for it: an entry that names an issue p
 then `(<decision id>)`, then the reason after a mark when it carries one. A decision row of a
 record that asked one question on purpose prints its statement and its reason, with no
 boilerplate question: clips fall on a word boundary rather than mid-word, and the clip mark (the
-page's own `...` line) stays on the row. For a record with exactly one question, when the row
-goes past the bound the question text yields first, then the reason is trimmed only as far as
-needed to leave the answer up to `ANSWER_FLOOR` (100) characters, and only then is the answer
-clipped. A record with more than one question keeps the head clipped and the reason
+page's own `...` line) stays on the row. For a record with exactly one question, a row that
+fits prints unchanged; when it goes past the bound the question text yields first, then the
+reason takes the room the row has left, and the answer's fate depends on its length: an answer
+at or under `ANSWER_FLOOR` (100) characters is kept whole, and an answer over it keeps
+`ANSWER_FLOOR` characters, the reason being trimmed only as far as needed for that, and only
+then is the answer clipped. A record with more than one question keeps the head clipped and the reason
 whole. It writes nothing, so running it leaves
 `git status --porcelain` empty too, and it prints the same bytes twice over one tree at one
 `--now`. It has no verdict of its own about a file it cannot read: a part whose artifact is

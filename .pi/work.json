@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "verify": {
+    "fast": "uv run --extra dev --with setuptools ruff check .",
+    "full": "uv run --extra dev --with setuptools ruff check . && uv run --extra dev --with setuptools python -m pytest -q",
+    "test": "uv run --extra dev --with setuptools python -m pytest {file}",
+    "testDir": "tests",
+    "testGlob": "test_*.py"
+  }
+}

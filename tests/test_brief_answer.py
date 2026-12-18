@@ -148,9 +148,10 @@ def test_brief_a_long_question_yields_first_and_cost_no_mark(tmp_path: Path) -> 
     """
     root = plant_brief_tree(tmp_path)
     question = "Q" * 150
-    reason = "the operator's reason " + "x" * 100
+    reason = "the operator's reason " + "tail word " * 30
     row = _plant_single(root, "2026-01-20-answer", question, "Yes", reason)
     assert brief_page.RECORD_SEPARATOR + "Yes" + brief_page.REASON_SEPARATOR in row
+    assert "Q" * 150 not in row
     reason_text = row[row.index(brief_page.REASON_SEPARATOR)
                       + len(brief_page.REASON_SEPARATOR):]
     assert reason_text.startswith("the operator's reason")
@@ -286,6 +287,71 @@ def _visible_answer(row: str, record_id: str, answer: str) -> int:
     if shown[limit:limit + 3] == brief_module.ELLIPSIS:
         return limit
     return limit
+
+
+def test_brief_a_fitting_row_with_an_under_floor_answer_prints_the_reason_whole() -> None:
+    """A single-question row that fits is the row the old page printed: nothing is clipped.
+
+    The reason's room was counted against the whole head, which already carries the answer, so
+    the answer paid twice and a 176-character reason that shared the row with room to spare was
+    clipped to 72. The row here is 296 characters with every field whole, so no mark belongs
+    on it. Composed from the separators, never from the clipper.
+    """
+    answer = ("answer word " * 80)[:99]
+    reason = ("the reason " * 40)[:176]
+    row = brief_page_rows.decision_row(record_id="rec-1", question="Q" * 10,
+                                       answer=answer, why=reason)
+    assert row is not None
+    # The page's own collapse renders the reason's one trailing space away.
+    assert row == ("rec-1" + brief_page.RECORD_SEPARATOR + "Q" * 10
+                   + ": " + answer + brief_page.REASON_SEPARATOR + reason.rstrip())
+    assert brief_module.ELLIPSIS not in row
+    assert len(row) == 296
+    assert len(row) <= brief_page.TEXT_LIMIT
+
+
+def test_brief_a_fitting_row_with_an_over_floor_answer_keeps_its_question() -> None:
+    """A row that fits prints question, answer and reason whole even over the floor.
+
+    A 150-character answer sent the row down the over-floor branch, which rebuilds the head
+    from the id and the answer alone: the question was dropped from a row that never needed
+    the room. The row is 222 characters, so the page prints it as it did before the rule.
+    """
+    answer = "a" * 150
+    reason = "r" * 50
+    row = brief_page_rows.decision_row(record_id="rec-1", question="Q" * 10,
+                                       answer=answer, why=reason)
+    assert row is not None
+    assert ("Q" * 10 + ": " + answer) in row
+    assert row == ("rec-1" + brief_page.RECORD_SEPARATOR + "Q" * 10
+                   + ": " + answer + brief_page.REASON_SEPARATOR + reason)
+    assert len(row) <= brief_page.TEXT_LIMIT
+
+
+def test_brief_a_row_at_the_bound_prints_whole_and_one_over_it_yields() -> None:
+    """The fitting rule decides at the bound itself, and only just past it.
+
+    Composed from the separators: the head is the id, the question and the answer joined as the
+    row prints them. At exactly :data:`TEXT_LIMIT` every field prints whole with no mark; one
+    character over, the question is what yields and the whole reason keeps the row's tail.
+    """
+    filler = "f" * 76
+    head = ("rec-2" + brief_page.RECORD_SEPARATOR + "Q" * 10
+            + ": " + "a" * 101 + filler)
+    for reason, whole in (("r" * 101, True), ("r" * 102, False)):
+        row = brief_page_rows.decision_row(record_id="rec-2", question="Q" * 10,
+                                           answer="a" * 101 + filler,
+                                           why=reason)
+        assert row is not None
+        assert len(row) <= brief_page.TEXT_LIMIT
+        if whole:
+            assert len(head + brief_page.REASON_SEPARATOR + reason) \
+                == brief_page.TEXT_LIMIT
+            assert row == head + brief_page.REASON_SEPARATOR + reason
+            assert brief_module.ELLIPSIS not in row
+        else:
+            assert ("Q" * 10) not in row
+            assert row.endswith(brief_page.REASON_SEPARATOR + reason)
 
 
 def test_brief_an_over_floor_answer_shows_its_floor_whenever_the_reason_yields() -> None:

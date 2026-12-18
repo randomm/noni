@@ -287,30 +287,30 @@ def _head_clip(head: str, room: int) -> str:
 
 def _single_question_row(record_id: str, segment: str, answer: str,
                          reason: str) -> str | None:
-    """One decision row of one question, where the answer keeps ``ANSWER_FLOOR`` if the row can.
+    """One decision row of one question: a row that fits prints whole, else the floor applies.
 
     The question yields first, then the reason yields as far as the answer's floor needs, then
     the answer as any over-long head does; the reason, whole or clipped, holds the row's tail.
+    A row whose head fits beside the whole reason prints whole, mark-free, as _bounded_row.
     """
     room = TEXT_LIMIT - len(REASON_SEPARATOR + reason)
     kept_head = page_line(record_id + RECORD_SEPARATOR + segment, TEXT_LIMIT, frozenset())
-    dropped_head = page_line(record_id + RECORD_SEPARATOR + answer, TEXT_LIMIT, frozenset())
+    head_text = page_line(record_id + RECORD_SEPARATOR + answer, TEXT_LIMIT, frozenset())
+    if kept_head is not None and len(kept_head) <= room and _rendered(reason):
+        return page_line(kept_head + REASON_SEPARATOR + reason, TEXT_LIMIT, frozenset())
+    if kept_head is not None and not _rendered(reason):
+        return kept_head if head_text is not None else None
     # Only a head that cannot share the row with the whole reason loses its question, in the
     # layout a single-option row prints through -- a drop that costs no mark of its own.
-    head_text = kept_head if kept_head is not None \
-        and len(kept_head) <= room else dropped_head
     if head_text is None:
         return None
     if not reason:
         return head_text
     floor = min(len(answer), ANSWER_FLOOR)
     if len(answer) <= ANSWER_FLOOR:
-        room = TEXT_LIMIT - len(REASON_SEPARATOR) - len(head_text) - floor
+        room = TEXT_LIMIT - len(REASON_SEPARATOR) - len(head_text)
         reason_text = reason if len(reason) <= room \
             else _head_clip(reason, max(room, _HEAD_MIN))
-        if len(head_text) + len(REASON_SEPARATOR + reason_text) > TEXT_LIMIT:
-            reason_text = _head_clip(reason, max(TEXT_LIMIT - len(REASON_SEPARATOR)
-                                                 - len(head_text) - 3, _HEAD_MIN))
         return page_line(head_text + REASON_SEPARATOR + reason_text,
                          TEXT_LIMIT, frozenset())
     # The answer is over its floor: the reason takes the room the floor leaves and the head

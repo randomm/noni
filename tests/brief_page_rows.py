@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from noni import brief_page
 
+_UNSET = object()
+
 
 def order_row(position: int, *, issue: int | None, decision: str | None,
               why: str | None = None) -> str | None:
@@ -32,17 +34,27 @@ def order_row(position: int, *, issue: int | None, decision: str | None,
 
 
 def decision_row(*, record_id: str, statement: str | None = None,
-                 why: str | None = None) -> str | None:
-    """One ``recent decisions`` row of a single-option record, built directly.
+                 why: str | None = None, question: str | None = None,
+                 answer: object = _UNSET) -> str | None:
+    """One ``recent decisions`` row, built directly.
 
-    A record whose one question carries the writer's ``single_option`` marker is the shape the
-    block prints as ``{id}: {statement}`` plus the reason, so the row's statement is the
-    question's answer. Driven at the builder because the ledger's own field bounds keep a writer
-    from committing a statement long enough to reach the row's bound: the caller is asking what
-    the row does when the head and the reason cannot both fit.
+    With ``statement`` (or neither of the text fields) the record is the single-option shape the
+    block prints as ``{id}: {statement}`` plus the reason, the statement being the question's
+    answer. With ``question`` or ``answer`` it is a plain single-question record: two options,
+    no marker, and the two fields sized apart, which is the shape whose row the page keeps the
+    answer of. Driven at the builder because the ledger's own field bounds keep a writer from
+    committing fields long enough to reach the row's bound.
     """
-    text = statement if statement is not None else ""
-    return brief_page._decision_row({
-        "id": record_id, "status": "decided",
-        "questions": [{"id": "q1", "text": text, "options": [text], "answer": text}],
-        "single_option": True, **({"why": why} if why is not None else {})})
+    if question is not None or answer is not _UNSET:
+        text = answer if isinstance(answer, str) else ""
+        questions = [{"id": "q1", "text": question or "",
+                      "options": ["yes", "no"],
+                      "answer": text if answer is not _UNSET else None}]
+    else:
+        text = statement if statement is not None else ""
+        questions = [{"id": "q1", "text": text, "options": [text], "answer": text}]
+    record = {"id": record_id, "status": "decided", "questions": questions,
+              **({"why": why} if why is not None else {})}
+    if question is None and answer is _UNSET:
+        record["single_option"] = True
+    return brief_page._decision_row(record)
